@@ -308,7 +308,8 @@ class Game {
     if (this.player) SND.setSkid(this.player.drift && this.player.grounded && Math.abs(this.player.v) > 8 ? Math.min(1, Math.abs(this.player.v) / 30) : 0);
     this.updateMagicFx(dt);
     HUD.update(this, dt);
-    if (this.player) { SND.setEngine(this.player.v, this.player.boostT > 0); const p = this.player; SND.setWake(p.inWater && p.waterDepth < 2.4 && p.grounded ? U.clamp(Math.abs(p.v) / 40, 0, 1) : 0); }
+    if (this.player) { SND.setEngine(this.player.v, this.player.boostT > 0); const p = this.player; SND.setWake((WATER_MODE || (p.inWater && p.waterDepth < 2.4)) && p.grounded ? U.clamp(Math.abs(p.v) / 40, 0, 1) : 0); }
+    if (WATER_MODE && this.track && this.track.waterMats) for (const wm of this.track.waterMats) { wm.map.offset.y -= dt * 0.25; wm.map.offset.x = Math.sin(this.time * 0.6) * 0.03; }
     if (window.NET && NET.active) NET.tick(this, dt);
   }
 
@@ -395,7 +396,7 @@ class Game {
     const shSurf = def.shSurf;
     const hardSh = ['sidewalk', 'steel', 'neon2', 'rock2', 'jupiter2'].includes(shSurf);
     let pen = 1;
-    if (off && (k.grounded || k.jumped || k.hop) && k.boostT <= 0 && k.starT <= 0 && k.ufoT <= 0) pen = GRASSY.includes(shSurf) ? 1 : hardSh ? 0.88 : shSurf === 'mud' ? 0.45 : 0.55;
+    if (off && (k.grounded || k.jumped || k.hop) && k.boostT <= 0 && k.starT <= 0 && k.ufoT <= 0) pen = WATER_MODE ? 0.88 : GRASSY.includes(shSurf) ? 1 : hardSh ? 0.88 : shSurf === 'mud' ? 0.45 : 0.55;
     vm *= pen;
     const wy = this._worldY(k);
     const inWater = def.water != null && wy < def.water;
@@ -440,7 +441,7 @@ class Game {
     if (k.zoneT > 0) turnRate *= 1.35;
     if (k.slick) turnRate *= 0.75;
     const sfNow = tr.surfAt(s);
-    k.loose = k.grounded && LOOSE.includes(sfNow);
+    k.loose = k.grounded && (WATER_MODE || LOOSE.includes(sfNow));
     if (k.loose) { turnRate *= 0.9; k.slideX = U.damp(k.slideX || 0, steer * Math.min(1, k.v / 30) * 0.32, 3, dt); } else k.slideX = U.damp(k.slideX || 0, 0, 5, dt);
     if (k.windT > 0) k.d += (k.windDir || -Math.sign(k.d || 1)) * 9 * dt;
     // ジャンプ & ドリフト
@@ -795,6 +796,15 @@ class Game {
     k.steerVis = U.damp(k.steerVis, k.isPlayer ? (k.steerS || 0) : (k.input.steer || 0), 10, dt);
     for (const w of m.kart.wheels) { w.tire.parent.rotation.x = k.wheelRot; if (w.front) w.g.rotation.y = -k.steerVis * 0.45; }
     m.drv.rotation.z = -k.steerVis * 0.18;
+    if (WATER_MODE && !k.out) { // 波でゆらゆら・船首が上がる・航跡しぶき
+      const bob = Math.sin(this.time * 3.1 + k.id.length) * 0.07 * (k.grounded ? 1 : 0);
+      m.root.position.addScaledVector(fr.u, bob);
+      if (k.grounded) m.root.rotateX(-Math.min(0.13, Math.abs(k.v) * 0.0032) + Math.sin(this.time * 2.3 + k.id.length) * 0.025);
+      if (k.grounded && Math.abs(k.v) > 9 && Math.random() < (k.isPlayer ? 0.18 : 0.3) && (!this.player || m.root.position.distanceTo(this.camera.position) < 70)) {
+        const F = this.fwdVec(k), R = fr.r, sd = Math.random() < 0.5 ? -1 : 1;
+        this.particles.emit(m.root.position.clone().addScaledVector(F, -1.4).addScaledVector(R, sd * 0.6), R.clone().multiplyScalar(sd * (2 + Math.random() * 3)).addScaledVector(F, -2).add(new THREE.Vector3(0, 1.5 + Math.random() * 2, 0)), 0xffffff, 0.28, 0.45, 0.3, 12);
+      }
+    }
     m.anim(this.time + k.id.length);
     // ブースト炎
     const bc = k.ufoT > 0 ? 0x7dffb0 : k.starT > 0 ? 0xffe060 : MT_COL[Math.max(1, k.boostCol)];
@@ -840,6 +850,7 @@ class Game {
     if (k.isPlayer) SND.play('skid');
   }
   dust(k, col) {
+    if (WATER_MODE) col = 0xeaf6ff;
     const p = k.model.root.position.clone();
     this.particles.emit(p, new THREE.Vector3((Math.random() - 0.5) * 3, 2 + Math.random() * 2, (Math.random() - 0.5) * 3), col, 0.6, 1.0, 2.5, 0, false);
   }

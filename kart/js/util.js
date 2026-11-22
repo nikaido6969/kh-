@@ -132,6 +132,15 @@ Object.assign(SURF, {
   alien: (g, s) => { g.fillStyle = '#2a0a40'; g.fillRect(0, 0, s, s); const r = U.rng(17); for (let i = 0; i < 40; i++) { g.fillStyle = `hsla(${280 + r() * 60},80%,${35 + r() * 25}%,0.8)`; g.beginPath(); g.ellipse(r() * s, r() * s, 10 + r() * 22, 8 + r() * 18, r() * 3, 0, 7); g.fill(); } },
   earthside: (g, s) => { noise(g, s, '#6a4a30', 0.35, 6000, 3); stones(g, s, 60, ['#8a6a4a', '#4a3020', '#7a7a70'], 4, 12, 27); },
 });
+// ===== 水のレース（道路→川・海、カート→ボート）。false で元に戻る =====
+const WATER_MODE = true;
+Object.assign(SURF, {
+  river: (g, s) => { const gr = g.createLinearGradient(0, 0, s, 0); gr.addColorStop(0, '#1f7fb0'); gr.addColorStop(0.5, '#2a9ad0'); gr.addColorStop(1, '#1f7fb0'); g.fillStyle = gr; g.fillRect(0, 0, s, s);
+    const r = U.rng(41); for (let i = 0; i < 70; i++) { const x = r() * s, y = r() * s, w = 10 + r() * 40; g.strokeStyle = `rgba(255,255,255,${0.15 + r() * 0.35})`; g.lineWidth = 1.5 + r() * 2.5; g.beginPath(); g.moveTo(x - w / 2, y); g.quadraticCurveTo(x, y - 4 - r() * 4, x + w / 2, y); g.stroke(); }
+    for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(140,220,255,${0.2 + r() * 0.3})`; g.fillRect(r() * s, r() * s, 2 + r() * 6, 1.5); } },
+  shallow: (g, s) => { const gr = g.createLinearGradient(0, 0, s, 0); gr.addColorStop(0, '#7fd0d8'); gr.addColorStop(1, '#4fb4cc'); g.fillStyle = gr; g.fillRect(0, 0, s, s);
+    const r = U.rng(43); for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(255,255,255,${0.25 + r() * 0.45})`; g.beginPath(); g.ellipse(r() * s, r() * s, 3 + r() * 9, 1.5 + r() * 2, 0, 0, 7); g.fill(); } },
+});
 U.surfTex = (k) => makeTex('s_' + k, 256, SURF[k] || SURF.asphalt);
 U.checkerTex = () => makeTex('checker', 128, (g, s) => { for (let i = 0; i < 8; i++) for (let j = 0; j < 2; j++) { g.fillStyle = (i + j) % 2 ? '#111' : '#fff'; g.fillRect(i * s / 8, j * s / 2, s / 8, s / 2); } });
 U.boostTex = () => makeTex('boost', 128, (g, s) => {

@@ -295,11 +295,16 @@ class Track {
   _buildRoad(G) {
     const def = this.def;
     const surfMats = this.surfList.map(sf => new THREE.MeshStandardMaterial({ map: U.surfTex(sf), roughness: 0.95, metalness: 0.0, side: THREE.DoubleSide, emissive: ['alien', 'cave', 'crystalground', 'venus'].includes(sf) ? 0xffffff : 0, emissiveMap: ['alien', 'cave', 'crystalground', 'venus'].includes(sf) ? U.surfTex(sf) : null, emissiveIntensity: 0.45 }));
+    if (WATER_MODE) {
+      const wm = new THREE.MeshStandardMaterial({ map: U.surfTex('river'), roughness: 0.18, metalness: 0.35, side: THREE.DoubleSide, emissive: 0x0a3a5a, emissiveIntensity: 0.35 });
+      surfMats.fill(wm); this.waterMats = [wm];
+    }
     this.surfList.forEach((sf, si) => {
       this._ribbon(j => this.surfI[j] === si, j => -this.hw[j], j => this.hw[j], 0, 0, surfMats[si], 16).forEach(m => G.add(m));
     });
-    const shTex = U.surfTex(def.shSurf || 'grass');
+    const shTex = U.surfTex(WATER_MODE ? 'shallow' : (def.shSurf || 'grass'));
     const shMat = new THREE.MeshStandardMaterial({ map: shTex, roughness: 0.9, side: THREE.DoubleSide, emissive: ['neon2', 'crystal2'].includes(def.shSurf) ? 0x4020a0 : 0, emissiveIntensity: 0.4 });
+    if (WATER_MODE) this.waterMats.push(shMat);
     this._ribbon(j => true, j => -this.hw[j] - this.sh[j], j => -this.hw[j], -0.02, -0.02, shMat, 8).forEach(m => G.add(m));
     this._ribbon(j => true, j => this.hw[j], j => this.hw[j] + this.sh[j], -0.02, -0.02, shMat, 8).forEach(m => G.add(m));
     if (false) {

@@ -395,6 +395,7 @@ function paintTex(pat, c1, c2, num) {
 }
 
 function buildKart(ch) {
+  if (WATER_MODE) return buildBoat(ch);
   const col = ch.color, [style, pat, acc] = KART_STYLE[ch.id] || ['formula', 'stripe', 0xffffff];
   const num = CHARS.indexOf(ch) + 1;
   const g = new THREE.Group();
@@ -464,6 +465,58 @@ function buildKart(ch) {
   }
   const anchor = new THREE.Group(); anchor.position.set(0, seatY, -0.25); g.add(anchor);
   return { g, wheels, flames, anchor };
+}
+
+// ===== ボート（5タイプ：スピードボート／ゴムボート／木の小舟／タグボート／ホバー艇）=====
+function buildBoat(ch) {
+  const col = ch.color, [style, pat, acc] = KART_STYLE[ch.id] || ['formula', 'stripe', 0xffffff];
+  const num = CHARS.indexOf(ch) + 1;
+  const g = new THREE.Group();
+  const paint = new THREE.MeshStandardMaterial({ map: paintTex(pat, col, acc, num), roughness: 0.3, metalness: 0.2 });
+  const accM = U.mat(acc, { m: 0.3, r: 0.35 }), white = U.mat(0xf4f6f8, { r: 0.4 }), dark = U.mat(0x22252c, { r: 0.6 });
+  const chrome = U.mat(0xdfe4ea, { m: 0.9, r: 0.2 }), glass = U.mat(0x9ad8ff, { op: 0.55, r: 0.05, m: 0.3 }), wood = U.mat(0xa0683a, { r: 0.7 });
+  const hull = (w, len, bow, h, mat, y, sc = 1) => {
+    const s = new THREE.Shape(); s.moveTo(-w, -len); s.lineTo(w, -len); s.lineTo(w * 1.05, len * 0.25); s.quadraticCurveTo(w * 0.8, len * 0.9, 0, len + bow); s.quadraticCurveTo(-w * 0.8, len * 0.9, -w * 1.05, len * 0.25); s.closePath();
+    const geo = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: true, bevelSize: 0.08, bevelThickness: 0.08, bevelSegments: 2 });
+    geo.rotateX(Math.PI / 2); geo.translate(0, y, 0);
+    const m = new THREE.Mesh(geo, mat); m.scale.setScalar(sc); m.castShadow = true; g.add(m); return m;
+  };
+  let seatY = 0.5;
+  const motor = (z) => { mk(g, GEO.box(0.42, 0.5, 0.42), 0, 0, 0.62, z, { mat: dark }); mk(g, GEO.box(0.12, 0.6, 0.14), 0, 0, 0.15, z - 0.05, { mat: chrome }); mk(g, GEO.box(0.46, 0.1, 0.46), 0, 0, 0.92, z, { mat: accM }); };
+  if (style === 'buggy') { // ゴムボート
+    for (const sd of [-1, 1]) mk(g, GEO.cyl(0.32, 0.32, 2.6, 12), 0, sd * 0.72, 0.32, 0, { mat: paint, r: [Math.PI / 2, 0, 0] });
+    mk(g, GEO.tor(0.72, 0.32, Math.PI), 0, 0, 0.32, 1.3, { mat: paint, r: [Math.PI / 2, 0, 0] });
+    mk(g, GEO.cyl(0.32, 0.32, 1.44, 12), 0, 0, 0.32, -1.3, { mat: accM, r: [0, 0, Math.PI / 2] });
+    mk(g, GEO.box(1.2, 0.08, 2.6), 0, 0, 0.08, 0, { mat: dark }); motor(-1.55); seatY = 0.35;
+  } else if (style === 'retro') { // 木の小舟
+    hull(0.72, 1.3, 0.5, 0.5, wood, 0.48); hull(0.62, 1.2, 0.42, 0.04, paint, 0.52);
+    for (const z of [-0.7, 0.5]) mk(g, GEO.box(1.3, 0.08, 0.25), 0, 0, 0.5, z, { mat: wood });
+    for (const sd of [-1, 1]) { mk(g, GEO.cyl(0.04, 0.04, 1.8, 5), 0, sd * 1.05, 0.45, -0.1, { mat: wood, r: [0, 0, sd * 1.35] }); mk(g, GEO.box(0.3, 0.05, 0.45), 0, sd * 1.85, 0.25, -0.1, { mat: wood }); }
+    seatY = 0.45;
+  } else if (style === 'truck') { // タグボート
+    hull(0.8, 1.3, 0.45, 0.62, paint, 0.6); mk(g, GEO.box(1.7, 0.18, 2.8), 0, 0, 0.0, 0.1, { mat: white });
+    mk(g, GEO.box(1.1, 0.75, 0.9), 0, 0, 0.95, 0.55, { mat: white }); mk(g, GEO.box(1.0, 0.3, 0.05), 0, 0, 1.15, 1.01, { mat: glass });
+    mk(g, GEO.cyl(0.16, 0.2, 0.8, 10), 0, 0, 1.6, 0.4, { mat: accM }); mk(g, GEO.cyl(0.17, 0.17, 0.12, 10), 0, 0, 2.02, 0.4, { mat: dark });
+    for (const sd of [-1, 1]) mk(g, GEO.tor(0.22, 0.08), 0, sd * 0.88, 0.45, -0.5, { mat: U.mat(0xff7a2a), r: [0, Math.PI / 2, 0] });
+    motor(-1.5); seatY = 0.62;
+  } else if (style === 'hover') { // ホバー艇
+    mk(g, GEO.cyl(1.05, 1.15, 0.38, 20), 0, 0, 0.19, 0, { mat: dark, s: [1, 1, 1.35] });
+    hull(0.75, 1.15, 0.35, 0.3, paint, 0.62);
+    mk(g, GEO.tor(0.55, 0.08), 0, 0, 1.0, -1.35, { mat: accM }); mk(g, GEO.cyl(0.5, 0.5, 0.14, 12), 0, 0, 1.0, -1.35, { mat: glass, r: [Math.PI / 2, 0, 0] });
+    seatY = 0.62;
+  } else { // スピードボート
+    hull(0.78, 1.35, 0.7, 0.55, paint, 0.5); hull(0.8, 1.35, 0.72, 0.16, white, 0.0);
+    mk(g, GEO.box(1.25, 0.32, 0.06), 0, 0, 0.78, 0.65, { mat: glass, r: [-0.6, 0, 0] });
+    for (const sd of [-1, 1]) mk(g, GEO.box(0.06, 0.08, 2.0), 0, sd * 0.82, 0.56, 0, { mat: accM });
+    motor(-1.55);
+  }
+  const flames = [];
+  for (const sd of [-1, 1]) {
+    const fl = new THREE.Mesh(GEO.cone(0.16, 0.9, 8), new THREE.MeshBasicMaterial({ color: 0x5ad8ff, transparent: true, opacity: 0.85 }));
+    fl.rotation.x = -Math.PI / 2; fl.position.set(sd * 0.3, 0.2, -1.95); fl.visible = false; g.add(fl); flames.push(fl);
+  }
+  const anchor = new THREE.Group(); anchor.position.set(0, seatY, -0.2); g.add(anchor);
+  return { g, wheels: [], flames, anchor };
 }
 
 function buildRacerModel(ch) {
