@@ -161,7 +161,7 @@ const SND = {
     this.engine.o2.frequency.setTargetAtTime(base * 0.5 + 3, t, 0.05);
     if (this.engine.o3) { this.engine.o3.frequency.setTargetAtTime(base * 1.5 + 2, t, 0.05); this.engine.nf.frequency.setTargetAtTime(200 + Math.abs(sp) * 9, t, 0.1); }
     this.engine.f.frequency.setTargetAtTime(500 + Math.abs(sp) * 20, t, 0.1);
-    this.engine.g.gain.setTargetAtTime(0.04 + Math.min(0.06, Math.abs(sp) * 0.0013), t, 0.1);
+    this.engine.g.gain.setTargetAtTime((0.04 + Math.min(0.06, Math.abs(sp) * 0.0013)) * 0.6, t, 0.1);   // 走行音やや控えめ
   },
   // ---- 水しぶき：ドボン（低音）＋ザバァ（広帯域）＋パラパラ（水滴）＋シャー（余韻） ----
   splash(power = 1) {
@@ -186,7 +186,7 @@ const SND = {
       this.wake = { s, g, bp, lfo };
     }
     const t = this.now();
-    this.wake.g.gain.setTargetAtTime(level * 0.38, t, 0.08);
+    this.wake.g.gain.setTargetAtTime(level * 0.22, t, 0.08);
     this.wake.bp.frequency.setTargetAtTime(900 + level * 1600, t, 0.1);
   },
   // ---- 雷：バリッ（近いほど鋭い）＋ゴロゴロ（遅れて長く） ----

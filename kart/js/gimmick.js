@@ -185,6 +185,7 @@ Object.assign(Game.prototype, {
   },
 
   updateGimmicks(dt) {
+    this.curSrc = null;
     if (this.shortcuts) this.updateShortcuts();
     this.railHit();
     const G = this.gim, cfg = G.cfg, tr = this.track;

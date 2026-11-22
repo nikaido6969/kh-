@@ -295,18 +295,27 @@ class Track {
   _buildRoad(G) {
     const def = this.def;
     const surfMats = this.surfList.map(sf => new THREE.MeshStandardMaterial({ map: U.surfTex(sf), roughness: 0.95, metalness: 0.0, side: THREE.DoubleSide, emissive: ['alien', 'cave', 'crystalground', 'venus'].includes(sf) ? 0xffffff : 0, emissiveMap: ['alien', 'cave', 'crystalground', 'venus'].includes(sf) ? U.surfTex(sf) : null, emissiveIntensity: 0.45 }));
+    // 水と道のミックス：レースは約450mごとに「水→道→水…」、バトルは全部水
+    this.wet = new Uint8Array(this.N);
+    if (WATER_MODE) for (let j = 0; j < this.N; j++) this.wet[j] = !this.open ? 1 : (Math.floor((j * this.ds + 120) / 450) % 2 === 0 ? 1 : 0);
+    const wetJ = j => this.wet[j] === 1, dryJ = j => this.wet[j] !== 1;
     if (WATER_MODE) {
       const wm = new THREE.MeshStandardMaterial({ map: U.surfTex('river'), roughness: 0.18, metalness: 0.35, side: THREE.DoubleSide, emissive: 0x0a3a5a, emissiveIntensity: 0.35 });
-      surfMats.fill(wm); this.waterMats = [wm];
+      this.waterMats = [wm];
+      this._ribbon(wetJ, j => -this.hw[j], j => this.hw[j], 0, 0, wm, 16).forEach(m => G.add(m));
     }
     this.surfList.forEach((sf, si) => {
-      this._ribbon(j => this.surfI[j] === si, j => -this.hw[j], j => this.hw[j], 0, 0, surfMats[si], 16).forEach(m => G.add(m));
+      this._ribbon(j => this.surfI[j] === si && dryJ(j), j => -this.hw[j], j => this.hw[j], 0, 0, surfMats[si], 16).forEach(m => G.add(m));
     });
-    const shTex = U.surfTex(WATER_MODE ? 'shallow' : (def.shSurf || 'grass'));
+    const shTex = U.surfTex(def.shSurf || 'grass');
     const shMat = new THREE.MeshStandardMaterial({ map: shTex, roughness: 0.9, side: THREE.DoubleSide, emissive: ['neon2', 'crystal2'].includes(def.shSurf) ? 0x4020a0 : 0, emissiveIntensity: 0.4 });
-    if (WATER_MODE) this.waterMats.push(shMat);
-    this._ribbon(j => true, j => -this.hw[j] - this.sh[j], j => -this.hw[j], -0.02, -0.02, shMat, 8).forEach(m => G.add(m));
-    this._ribbon(j => true, j => this.hw[j], j => this.hw[j] + this.sh[j], -0.02, -0.02, shMat, 8).forEach(m => G.add(m));
+    const shW = WATER_MODE ? new THREE.MeshStandardMaterial({ map: U.surfTex('shallow'), roughness: 0.3, metalness: 0.2, side: THREE.DoubleSide }) : null;
+    if (shW) this.waterMats.push(shW);
+    for (const [test, m] of [[dryJ, shMat], [wetJ, shW]]) {
+      if (!m) continue;
+      this._ribbon(test, j => -this.hw[j] - this.sh[j], j => -this.hw[j], -0.02, -0.02, m, 8).forEach(x => G.add(x));
+      this._ribbon(test, j => this.hw[j], j => this.hw[j] + this.sh[j], -0.02, -0.02, m, 8).forEach(x => G.add(x));
+    }
     if (false) {
       const cm = new THREE.MeshStandardMaterial({ map: U.surfTex('curb'), roughness: 0.7, side: THREE.DoubleSide });
       this._ribbon(j => true, j => -this.hw[j] - 0.9, j => -this.hw[j], 0.01, 0.01, cm, 6).forEach(m => G.add(m));

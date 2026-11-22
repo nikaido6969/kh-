@@ -95,6 +95,7 @@ Object.assign(Game.prototype, {
   },
 
   useItem(k, inp) {
+    this.curSrc = k.id; clearTimeout(this.srcT); this.srcT = setTimeout(() => { this.curSrc = null; }, 0);
     const it = k.item, back = inp.back || inp.brake;
     const info = ITEMS[it];
     if (k.isPlayer) HUD.itemCard(info.icon, info.name, info.line); else this.toast(k, `${info.icon} ${info.name}！`);
@@ -215,6 +216,20 @@ Object.assign(Game.prototype, {
     if (k.itemN <= 0) { k.item = null; k.itemN = 0; this.promoteItem(k); }
   },
 
+  // ---- 命中したことが分かる演出（相手の頭上にHIT!＋左上に結果）----
+  hitFeedback(k, kind, opt) {
+    const L = { spin: 'スピン', slip: 'スリップ', wobble: 'ふらふら', stumble: 'つまずき', knock: '吹っ飛び', flat: 'ぺちゃんこ', shock: 'ビリビリ', sleep: 'ストップ', burn: 'アチチ', blind: '目かくし', gas: '毒ガス', natto: 'ねばねば', grab: 'つかまった' }[kind] || 'ダメージ';
+    const bal = this.battle && !opt.noBalloon ? ` 🎈-${opt.balloons || 1}` : '';
+    const now = this.time; if (this.hitFbT && now - this.hitFbT < 0.25 && this.hitFbK === k) return; this.hitFbT = now; this.hitFbK = k;
+    HUD.toast(`🎯 命中！${k.name}→${L}${bal}`, true); SND.play('ping'); HUD.hitMark && HUD.hitMark();
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128; const c = cv.getContext('2d');
+    c.font = '900 64px sans-serif'; c.textAlign = 'center'; c.lineWidth = 10; c.strokeStyle = '#2a0a20'; c.strokeText('HIT!', 128, 62); c.fillStyle = '#ffd23a'; c.fillText('HIT!', 128, 62);
+    c.font = '900 34px sans-serif'; c.lineWidth = 7; c.strokeText(L + bal.replace('🎈', ''), 128, 112); c.fillStyle = '#ffffff'; c.fillText(L + bal.replace('🎈', ''), 128, 112);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthTest: false }));
+    sp.renderOrder = 10; sp.scale.set(4.4, 2.2, 1);
+    this.summon(sp, 1.3, (f) => { sp.position.copy(k.model.root.position); sp.position.y += 3.4 + f.t * 1.6; sp.material.opacity = Math.min(1, (1.3 - f.t) * 2.5); const s = 1 + Math.max(0, 0.25 - f.t) * 2; sp.scale.set(4.4 * s, 2.2 * s, 1); });
+    this.spark(k, 0xffd23a, 14);
+  },
   fwdVec(k) {
     const fr = this.track.frame(k.dist, this.fr);
     return new THREE.Vector3().copy(fr.t).multiplyScalar(Math.cos(k.yaw)).addScaledVector(fr.r, Math.sin(k.yaw));
@@ -262,6 +277,7 @@ Object.assign(Game.prototype, {
       if (k.hoverT > 0 && ['spin', 'slip', 'nattoT'].includes(kind)) return;
     }
     if ((kind === 'spin' || kind === 'slip' || kind === 'burn') && Math.random() < 0.3 + k.weight * 0.06) kind = 'wobble';   // スピンしにくく（重いほど耐える）
+    if (this.player && this.curSrc === this.player.id && k !== this.player && !opt.self) this.hitFeedback(k, kind, opt);
     switch (kind) {
       case 'spin': case 'slip': k.spinT = 0.4; k.v *= 0.9; break;                 // 1：スピン（回転は半分・時間も半分）
       case 'wobble': k.wobbleT = 0.5; k.v *= 0.78; if (k.isPlayer) { SND.play('wall'); HUD.shake(0.2); } this.spark(k, 0xffe060, 6); k.invT = this.battle ? 1.2 : 0.4; if (this.battle && !opt.noBalloon) this.popBalloons(k, opt.balloons || 1); return;   // 1/2：よろけ
@@ -349,6 +365,7 @@ Object.assign(Game.prototype, {
     const tr = this.track;
     for (const p of this.projs) {
       if (!p.alive) continue;
+      this.curSrc = p.owner;
       p.life -= dt; p.age += dt;
       const T = p.type;
       if (p.life <= 0) {

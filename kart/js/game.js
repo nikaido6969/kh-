@@ -308,7 +308,7 @@ class Game {
     if (this.player) SND.setSkid(this.player.drift && this.player.grounded && Math.abs(this.player.v) > 8 ? Math.min(1, Math.abs(this.player.v) / 30) : 0);
     this.updateMagicFx(dt);
     HUD.update(this, dt);
-    if (this.player) { SND.setEngine(this.player.v, this.player.boostT > 0); const p = this.player; SND.setWake((WATER_MODE || (p.inWater && p.waterDepth < 2.4)) && p.grounded ? U.clamp(Math.abs(p.v) / 40, 0, 1) : 0); }
+    if (this.player) { SND.setEngine(this.player.v, this.player.boostT > 0); const p = this.player; SND.setWake((p.wet || (p.inWater && p.waterDepth < 2.4)) && p.grounded ? U.clamp(Math.abs(p.v) / 40, 0, 1) : 0); }
     if (WATER_MODE && this.track && this.track.waterMats) for (const wm of this.track.waterMats) { wm.map.offset.y -= dt * 0.25; wm.map.offset.x = Math.sin(this.time * 0.6) * 0.03; }
     if (window.NET && NET.active) NET.tick(this, dt);
   }
@@ -395,8 +395,11 @@ class Game {
     const off = Math.abs(k.d) > hw + 0.4 && !(fl & 1);
     const shSurf = def.shSurf;
     const hardSh = ['sidewalk', 'steel', 'neon2', 'rock2', 'jupiter2'].includes(shSurf);
+    k.wet = WATER_MODE && this.track.wet && this.track.wet[this.track.idx(k.dist)[0]] === 1;
+    if (k.isPlayer && k.wetPrev !== undefined && k.wet !== k.wetPrev && k.grounded && k.v > 12) { SND.splash(0.5); for (let i = 0; i < 4; i++) this.dust(k, 0xeaf6ff); HUD.toast(k.wet ? '🌊 水上ステージ！' : '🛣️ 陸上ステージ！'); }
+    k.wetPrev = k.wet;
     let pen = 1;
-    if (off && (k.grounded || k.jumped || k.hop) && k.boostT <= 0 && k.starT <= 0 && k.ufoT <= 0) pen = WATER_MODE ? 0.88 : GRASSY.includes(shSurf) ? 1 : hardSh ? 0.88 : shSurf === 'mud' ? 0.45 : 0.55;
+    if (off && (k.grounded || k.jumped || k.hop) && k.boostT <= 0 && k.starT <= 0 && k.ufoT <= 0) pen = k.wet ? 0.88 : GRASSY.includes(shSurf) ? 1 : hardSh ? 0.88 : shSurf === 'mud' ? 0.45 : 0.55;
     vm *= pen;
     const wy = this._worldY(k);
     const inWater = def.water != null && wy < def.water;
@@ -428,7 +431,7 @@ class Game {
     // ハンドリング
     const sp = Math.abs(k.v);
     let turnRate = k.turn * Math.min(1, sp / 13) * (1 - 0.16 * Math.min(1.3, sp / k.vmax));
-    turnRate *= 1.6;   // 曲がりやすさ（旋回半径を約0.6倍に）
+    turnRate *= 1.6 * (this.battle ? 1.3 : 1);   // 曲がりやすさ（バトルはさらに+30%）
     if (!k.grounded) turnRate *= 0.55;
     turnRate *= this.wetGrip || 1;
     if (inWater) turnRate *= 0.9;
@@ -441,7 +444,7 @@ class Game {
     if (k.zoneT > 0) turnRate *= 1.35;
     if (k.slick) turnRate *= 0.75;
     const sfNow = tr.surfAt(s);
-    k.loose = k.grounded && (WATER_MODE || LOOSE.includes(sfNow));
+    k.loose = k.grounded && (k.wet || LOOSE.includes(sfNow));
     if (k.loose) { turnRate *= 0.9; k.slideX = U.damp(k.slideX || 0, steer * Math.min(1, k.v / 30) * 0.32, 3, dt); } else k.slideX = U.damp(k.slideX || 0, 0, 5, dt);
     if (k.windT > 0) k.d += (k.windDir || -Math.sign(k.d || 1)) * 9 * dt;
     // ジャンプ & ドリフト
@@ -587,9 +590,9 @@ class Game {
       if (!k.finished && k.dist >= this.laps * tr.L) this.finish(k);
     }
     // 粒子
-    if (!WATER_MODE && k.grounded && k.v > 20 && off && !hardSh && Math.random() < 0.5) this.dust(k, shSurf === 'grass' ? 0x9ac86a : 0xa07a4a);
+    if (!k.wet && k.grounded && k.v > 20 && off && !hardSh && Math.random() < 0.5) this.dust(k, shSurf === 'grass' ? 0x9ac86a : 0xa07a4a);
     if (inWater && k.waterDepth > 2.4 && Math.random() < 0.3) this.bubble(k);
-    if (!WATER_MODE && k.loose && k.v > 18 && !inWater && Math.random() < (Math.abs(k.slideX || 0) * 1.6 + 0.25) && (!this.player || k.model.root.position.distanceTo(this.camera.position) < 60)) this.dust(k, DUSTCOL[sfNow] || 0xc8b090);
+    if (!k.wet && k.loose && k.v > 18 && !inWater && Math.random() < (Math.abs(k.slideX || 0) * 1.6 + 0.25) && (!this.player || k.model.root.position.distanceTo(this.camera.position) < 60)) this.dust(k, DUSTCOL[sfNow] || 0xc8b090);
     if (k.isPlayer && tr.open) this.paceNote(k, dt);
     this.waterSpray(k, dt);
   }
@@ -796,7 +799,7 @@ class Game {
     k.steerVis = U.damp(k.steerVis, k.isPlayer ? (k.steerS || 0) : (k.input.steer || 0), 10, dt);
     for (const w of m.kart.wheels) { w.tire.parent.rotation.x = k.wheelRot; if (w.front) w.g.rotation.y = -k.steerVis * 0.45; }
     m.drv.rotation.z = -k.steerVis * 0.18;
-    if (WATER_MODE && !k.out) { // 波でゆらゆら・船首が上がる・航跡しぶき
+    if (k.wet && !k.out) { // 波でゆらゆら・船首が上がる・航跡しぶき
       const bob = Math.sin(this.time * 3.1 + k.id.length) * 0.07 * (k.grounded ? 1 : 0);
       m.root.position.addScaledVector(fr.u, bob);
       if (k.grounded) m.root.rotateX(-Math.min(0.13, Math.abs(k.v) * 0.0032) + Math.sin(this.time * 2.3 + k.id.length) * 0.025);
@@ -851,7 +854,7 @@ class Game {
     if (k.isPlayer) SND.play('skid');
   }
   dust(k, col) {
-    if (WATER_MODE) col = 0xeaf6ff;
+    if (k.wet) col = 0xeaf6ff;
     const p = k.model.root.position.clone();
     this.particles.emit(p, new THREE.Vector3((Math.random() - 0.5) * 3, 2 + Math.random() * 2, (Math.random() - 0.5) * 3), col, 0.6, 1.0, 2.5, 0, false);
   }
@@ -871,9 +874,10 @@ class Game {
     this.lookBackT = Math.max(0, (this.lookBackT || 0) - dt);
     const look = Input.st.look || this.lookBackT > 0;
     const back = look ? -1 : 1;
-    const dist = (innerWidth < innerHeight ? 6.4 : 5.7) + Math.min(1.3, Math.max(0, k.v) * 0.012) + (k.boostT > 0 ? 0.6 : 0);
-    const want = new THREE.Vector3().copy(kp).addScaledVector(F, -dist * back).addScaledVector(fr.u, 2.35 + (this.started ? 0 : 0.6));
-    const lookAt = new THREE.Vector3().copy(kp).addScaledVector(F, 3.5 * back).addScaledVector(fr.u, 1.1);
+    const big = Math.max(1, (k.scaleBase || 1.2) / 1.2);   // 巨大化中はカメラも引く（画面が埋まらないように）
+    const dist = ((innerWidth < innerHeight ? 6.4 : 5.7) + Math.min(1.3, Math.max(0, k.v) * 0.012) + (k.boostT > 0 ? 0.6 : 0)) * big;
+    const want = new THREE.Vector3().copy(kp).addScaledVector(F, -dist * back).addScaledVector(fr.u, (2.35 + (this.started ? 0 : 0.6)) * big);
+    const lookAt = new THREE.Vector3().copy(kp).addScaledVector(F, 3.5 * back * big).addScaledVector(fr.u, 1.1 * big);
     if (!this.camInit || look !== this.lastLook) { this.camPos.copy(want); this.camUp.copy(fr.u); this.camLook.copy(lookAt); this.camInit = true; this.lastLook = look; }
     const kk = 1 - Math.exp(-dt * 9);
     this.camPos.lerp(want, kk); this.camLook.lerp(lookAt, 1 - Math.exp(-dt * 16));
@@ -887,7 +891,7 @@ class Game {
     c.fov = U.damp(c.fov, fov, 4, dt); c.updateProjectionMatrix();
     // 水中/トンネル演出
     const def = this.def, sc = this.scene;
-    if (def.water != null && c.position.y < def.water) { sc.fog.color.setHex(def.waterColor ? new THREE.Color(def.waterColor).multiplyScalar(0.5).getHex() : 0x1a6aa8); sc.fog.near = 5; sc.fog.far = 160; }
+    if (!WATER_MODE && def.water != null && c.position.y < def.water) { sc.fog.color.setHex(def.waterColor ? new THREE.Color(def.waterColor).multiplyScalar(0.5).getHex() : 0x1a6aa8); sc.fog.near = 5; sc.fog.far = 160; }
     else { sc.fog.color.copy(this.baseFog.c); sc.fog.near = this.baseFog.near; sc.fog.far = this.baseFog.far; }
     if (this.track.sky) this.track.sky.position.copy(c.position);
   }
@@ -945,7 +949,7 @@ const HUD = {
     const cut = t.search(/[！!。…]/); if (cut > 3) t = t.slice(0, cut + (t[cut] === '！' || t[cut] === '!' ? 1 : 0));
     return t.length > 15 ? t.slice(0, 14) + '…' : t;
   },
-  toast(t) { const box = document.getElementById('htoasts'); const e = document.createElement('div'); e.className = 'toast'; e.textContent = this.short(t); box.appendChild(e); while (box.children.length > 2) box.firstChild.remove(); setTimeout(() => e.remove(), 1900); },
+  toast(t, raw) { const box = document.getElementById('htoasts'); const e = document.createElement('div'); e.className = 'toast' + (raw ? ' hitt' : ''); e.textContent = raw ? t : this.short(t); box.appendChild(e); while (box.children.length > 2) box.firstChild.remove(); setTimeout(() => e.remove(), 1900); },
   blind(style) { const e = document.getElementById('hblind'); e.className = 'on ' + style; clearTimeout(this.bT); },
   clearBlind() { const e = document.getElementById('hblind'); if (e) e.className = ''; },
   status(k) {
@@ -956,6 +960,7 @@ const HUD = {
     if (cv.style.filter !== f) cv.style.filter = f;
     document.getElementById('hgas').style.opacity = k.gasT > 0 ? 0.55 : 0;
   },
+  hitMark() { const e = document.getElementById('hhit'); if (!e) return; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); },
   itemCard(icon, name, line) { const e = document.getElementById('hicard'); if (!e) return; e.innerHTML = `<i>${icon}</i><div><b>${name}</b><span>${this.short(line || '')}</span></div>`; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); },
   horror(on) { const e = document.getElementById('hhorror'); if (e) e.classList.toggle('on', on); },
   banner(name, line) { const e = document.getElementById('hbanner'); e.innerHTML = `<b>${name}</b><span>${this.short(line)}</span>`; e.className = 'on'; clearTimeout(this.banT); this.banT = setTimeout(() => e.className = '', 3200); },
@@ -1001,7 +1006,8 @@ const HUD = {
       c.fillStyle = '#' + o.ch.color.toString(16).padStart(6, '0');
       c.strokeStyle = o.isPlayer ? '#ff2a5a' : o.isRemote ? '#2a8aff' : '#222';
       c.lineWidth = o.isPlayer ? 3 : 1.5;
-      c.beginPath(); c.arc(x, y, o.isPlayer ? 6 : 4, 0, 7); c.fill(); c.stroke();
+      if (o.isPlayer) { const F = g.fwdVec(o), a = Math.atan2(F.z, F.x); c.save(); c.translate(x, y); c.rotate(a); c.beginPath(); c.moveTo(10, 0); c.lineTo(-6, 6.5); c.lineTo(-3, 0); c.lineTo(-6, -6.5); c.closePath(); c.fillStyle = '#ff2a5a'; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 2; c.stroke(); c.restore(); }
+      else { c.beginPath(); c.arc(x, y, 4, 0, 7); c.fill(); c.stroke(); }
       if (g.battle && !o.isPlayer) { c.fillStyle = '#fff'; c.font = 'bold 9px sans-serif'; c.fillText(o.balloons, x + 5, y - 4); }
     }
     for (const n of g.npcs || []) { const p = n.m.g.position; c.fillStyle = '#000'; c.font = '12px sans-serif'; c.fillText('👻', p.x * mp.sx + mp.ox - 6, p.z * mp.sx + mp.oz + 4); }
