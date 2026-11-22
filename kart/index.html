@@ -148,12 +148,12 @@ body.touch #hmagic{display:none}
 #hnote.hot{background:rgba(230,30,60,.85);box-shadow:0 0 22px rgba(255,40,80,.8)}
 #hnote.hot i{animation:nb .35s infinite alternate}
 @keyframes nb{to{transform:scale(1.18)}}
-#hicard{position:absolute;left:50%;top:44%;transform:translate(-50%,0);display:flex;align-items:center;gap:10px;padding:8px 16px 8px 10px;border-radius:18px;background:rgba(20,10,40,.45);backdrop-filter:blur(4px);opacity:0;pointer-events:none;max-width:86vw}
+#hicard{position:absolute;right:calc(max(6px,env(safe-area-inset-right)) + 34px);top:calc(max(10px,env(safe-area-inset-top)) + 96px);display:flex;align-items:center;gap:6px;padding:4px 10px 4px 6px;border-radius:12px;background:rgba(20,10,40,.28);opacity:0;pointer-events:none;max-width:48vw}
 #hicard.on{animation:ic 2.2s ease forwards}
-#hicard i{font-style:normal;font-size:40px;line-height:1}
-#hicard b{display:block;font-size:17px;font-weight:900;color:#ffd23a}
-#hicard span{display:block;font-size:12px;font-weight:800}
-@keyframes ic{0%{opacity:0;transform:translate(-50%,10px) scale(.8)}12%{opacity:1;transform:translate(-50%,0) scale(1.06)}20%,80%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-10px)}}
+#hicard i{font-style:normal;font-size:24px;line-height:1}
+#hicard b{display:block;font-size:13px;font-weight:900;color:#ffd23a;text-shadow:0 1px 3px #000}
+#hicard span{display:block;font-size:10px;font-weight:800;text-shadow:0 1px 3px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@keyframes ic{0%{opacity:0;transform:translateX(30px)}10%,82%{opacity:.92;transform:none}100%{opacity:0;transform:translateX(20px)}}
 #hnote.hot i{background:#ff3a5a;color:#fff}
 @keyframes nt{0%{opacity:0;transform:translateX(-30px)}10%,80%{opacity:1;transform:none}100%{opacity:0}}
 body.touch #hnote{top:calc(max(10px,env(safe-area-inset-top)) + 150px)}
@@ -177,7 +177,7 @@ body.touch #hnote{top:calc(max(10px,env(safe-area-inset-top)) + 150px)}
 #hhorror.on{opacity:1;animation:flick 2.3s infinite}
 @keyframes flick{0%,100%{opacity:1}47%{opacity:.85}48%{opacity:.4}49%{opacity:1}80%{opacity:.9}81%{opacity:.6}}
 #hblind{position:absolute;inset:0;opacity:0;transition:opacity .3s;display:flex;align-items:center;justify-content:center;pointer-events:none}
-#hblind.on{opacity:1}
+#hblind.on{opacity:.5}
 #hblind i{display:none;font-style:normal;color:#222;text-shadow:none;font-size:clamp(20px,5vw,40px);font-weight:900;writing-mode:vertical-rl;line-height:1.6;padding:6vh}
 #hblind.paper{background:repeating-linear-gradient(90deg,#efe9da 0 60px,#e4dcc8 60px 62px)}
 #hblind.paper i{display:block}

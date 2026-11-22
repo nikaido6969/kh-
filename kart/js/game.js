@@ -587,9 +587,9 @@ class Game {
       if (!k.finished && k.dist >= this.laps * tr.L) this.finish(k);
     }
     // 粒子
-    if (k.grounded && k.v > 20 && off && !hardSh && Math.random() < 0.5) this.dust(k, shSurf === 'grass' ? 0x9ac86a : 0xa07a4a);
+    if (!WATER_MODE && k.grounded && k.v > 20 && off && !hardSh && Math.random() < 0.5) this.dust(k, shSurf === 'grass' ? 0x9ac86a : 0xa07a4a);
     if (inWater && k.waterDepth > 2.4 && Math.random() < 0.3) this.bubble(k);
-    if (k.loose && k.v > 18 && !inWater && Math.random() < (Math.abs(k.slideX || 0) * 1.6 + 0.25) && (!this.player || k.model.root.position.distanceTo(this.camera.position) < 60)) this.dust(k, DUSTCOL[sfNow] || 0xc8b090);
+    if (!WATER_MODE && k.loose && k.v > 18 && !inWater && Math.random() < (Math.abs(k.slideX || 0) * 1.6 + 0.25) && (!this.player || k.model.root.position.distanceTo(this.camera.position) < 60)) this.dust(k, DUSTCOL[sfNow] || 0xc8b090);
     if (k.isPlayer && tr.open) this.paceNote(k, dt);
     this.waterSpray(k, dt);
   }
@@ -800,7 +800,8 @@ class Game {
       const bob = Math.sin(this.time * 3.1 + k.id.length) * 0.07 * (k.grounded ? 1 : 0);
       m.root.position.addScaledVector(fr.u, bob);
       if (k.grounded) m.root.rotateX(-Math.min(0.13, Math.abs(k.v) * 0.0032) + Math.sin(this.time * 2.3 + k.id.length) * 0.025);
-      if (k.grounded && Math.abs(k.v) > 9 && Math.random() < (k.isPlayer ? 0.18 : 0.3) && (!this.player || m.root.position.distanceTo(this.camera.position) < 70)) {
+      const camD = this.player ? m.root.position.distanceTo(this.camera.position) : 30;
+      if (k.grounded && Math.abs(k.v) > 9 && Math.random() < (k.isPlayer ? 0.08 : 0.2) && camD < 70 && (k.isPlayer || camD > 14)) {
         const F = this.fwdVec(k), R = fr.r, sd = Math.random() < 0.5 ? -1 : 1;
         this.particles.emit(m.root.position.clone().addScaledVector(F, -1.4).addScaledVector(R, sd * 0.6), R.clone().multiplyScalar(sd * (2 + Math.random() * 3)).addScaledVector(F, -2).add(new THREE.Vector3(0, 1.5 + Math.random() * 2, 0)), 0xffffff, 0.28, 0.45, 0.3, 12);
       }
@@ -955,14 +956,14 @@ const HUD = {
     if (cv.style.filter !== f) cv.style.filter = f;
     document.getElementById('hgas').style.opacity = k.gasT > 0 ? 0.55 : 0;
   },
-  itemCard(icon, name, line) { const e = document.getElementById('hicard'); if (!e) return; e.innerHTML = `<i>${icon}</i><div><b>${name}</b><span>${line || ''}</span></div>`; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); },
+  itemCard(icon, name, line) { const e = document.getElementById('hicard'); if (!e) return; e.innerHTML = `<i>${icon}</i><div><b>${name}</b><span>${this.short(line || '')}</span></div>`; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); },
   horror(on) { const e = document.getElementById('hhorror'); if (e) e.classList.toggle('on', on); },
   banner(name, line) { const e = document.getElementById('hbanner'); e.innerHTML = `<b>${name}</b><span>${this.short(line)}</span>`; e.className = 'on'; clearTimeout(this.banT); this.banT = setTimeout(() => e.className = '', 3200); },
   glitch() { const e = document.getElementById('hflash'); e.style.transition = 'none'; e.style.background = '#000'; e.style.opacity = 0.7; requestAnimationFrame(() => { e.style.transition = 'opacity 0.3s'; e.style.opacity = 0; setTimeout(() => e.style.background = '#fff', 300); }); },
   msg(t, dur, cls) { const e = this.el.hmsg; e.textContent = t; e.className = 'show ' + (cls || ''); this.msgT = dur; },
   shake(a) { this.shakeT = Math.max(this.shakeT, a); },
   flash() { const e = this.el.hflash; e.style.transition = 'none'; e.style.opacity = 0.9; requestAnimationFrame(() => { e.style.transition = 'opacity 0.8s'; e.style.opacity = 0; }); },
-  ink() { const e = this.el.hink; e.style.transition = 'none'; e.style.opacity = 1; setTimeout(() => { e.style.transition = 'opacity 2.5s'; e.style.opacity = 0; }, 2000); },
+  ink() { const e = this.el.hink; e.style.transition = 'none'; e.style.opacity = 0.5; setTimeout(() => { e.style.transition = 'opacity 2.5s'; e.style.opacity = 0; }, 2000); },
   fmt(t) { if (t < 0) t = 0; const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + s.toFixed(3).padStart(6, '0'); },
   update(g, dt) {
     this.shakeT = Math.max(0, this.shakeT - dt);
