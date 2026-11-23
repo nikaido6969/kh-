@@ -150,7 +150,11 @@ body.touch #hmagic{display:none}
 @keyframes nb{to{transform:scale(1.18)}}
 #hicard{position:absolute;right:calc(max(6px,env(safe-area-inset-right)) + 34px);top:calc(max(10px,env(safe-area-inset-top)) + 96px);display:flex;align-items:center;gap:6px;padding:4px 10px 4px 6px;border-radius:12px;background:rgba(20,10,40,.28);opacity:0;pointer-events:none;max-width:48vw}
 #hicard.on{animation:ic 2.2s ease forwards}
-.toast.hitt{background:rgba(255,190,30,.55);color:#2a0a20;font-weight:900}
+#hstat{position:absolute;right:calc(max(6px,env(safe-area-inset-right)) + 34px);top:calc(max(10px,env(safe-area-inset-top)) + 140px);display:flex;flex-direction:column;align-items:flex-end;gap:3px;pointer-events:none}
+#hstat span{font-size:12px;font-weight:900;padding:2px 8px;border-radius:10px;background:rgba(40,160,90,.55);text-shadow:0 1px 2px #000;white-space:nowrap}
+#hstat span.bad{background:rgba(200,40,60,.55)}
+#hstat small{font-size:10px;opacity:.9}
+.toast.hitt{white-space:normal;max-width:60vw;background:rgba(255,190,30,.55);color:#2a0a20;font-weight:900}
 #hhit{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);font-size:54px;font-weight:900;color:#ffd23a;text-shadow:0 0 10px #ff3a5a,0 0 3px #000;opacity:0;pointer-events:none}
 #hhit.on{animation:hh .45s ease-out forwards}
 @keyframes hh{0%{opacity:1;transform:translate(-50%,-50%) scale(1.6) rotate(45deg)}100%{opacity:0;transform:translate(-50%,-50%) scale(.8) rotate(45deg)}}
@@ -341,7 +345,7 @@ body.touch #hbags{left:auto!important;right:calc(max(4px,env(safe-area-inset-rig
   <canvas id="hmap" width="170" height="170"></canvas>
   <div id="hmtw"><div id="hmt"></div></div>
   <div id="hflow"><span>ノリノリ</span><i><b id="hflowb"></b></i></div>
-  <div id="hnote"></div><div id="hicard"></div><div id="hhit">✚</div><div id="hcutin"></div><div id="hfun"></div><div id="hmagic" title="M キーで魔法"><i></i><span>魔法 <kbd>M</kbd></span><b id="hmagicN"></b></div><div id="hgas"></div><div id="hdrops"></div><div id="hhorror"></div><div id="hblind"><i>号外！ 柴犬、ついにハンドルを握る　木星で記録的な大雨　くねくね星人、観光大使に就任</i></div>
+  <div id="hnote"></div><div id="hicard"></div><div id="hstat"></div><div id="hhit">✚</div><div id="hcutin"></div><div id="hfun"></div><div id="hmagic" title="M キーで魔法"><i></i><span>魔法 <kbd>M</kbd></span><b id="hmagicN"></b></div><div id="hgas"></div><div id="hdrops"></div><div id="hhorror"></div><div id="hblind"><i>号外！ 柴犬、ついにハンドルを握る　木星で記録的な大雨　くねくね星人、観光大使に就任</i></div>
   <div id="hmsg"></div><div id="hink"></div><div id="hflash"></div><div id="hbanner"></div><div id="htoasts"></div>
 </div>
 <button id="btnPause">Ⅱ</button>

@@ -16,6 +16,8 @@ const ITEMS = {
   fan: { icon: '🌀', name: '扇風機', line: '前方に強風。相手を吹き飛ばす' },
   tv: { icon: '📺', name: 'テレビ', line: '天からテレビ落下＆ビリビリ感電' },
   karaage: { icon: '🍗', name: 'からあげ君', line: '食べて大加速。アツアツ注意' },
+  star: { icon: '⭐', name: '無敵スター', line: '7秒無敵！ぶつかった相手を全員ふっ飛ばす' },
+  ride: { icon: '🚀', name: '巨大ミサイル', line: '巨大ミサイルに乗って超高速！進路の相手をふっ飛ばす' },
   // バトル用
   hammer: { icon: '🔨', name: '特大バナナ叩き', line: '巨大バナナで周りをぶっ叩く' },
   mgun: { icon: '🔫', name: '機関銃', line: 'ダダダダダ！前方に連射' },
@@ -37,10 +39,10 @@ const ITEMS = {
 const SPECIALS = Object.keys(ITEMS).filter(k => ITEMS[k].sp);
 const RACE_TABLE = [
   [0.2, { banana: 20, cap: 16, dango: 14, shippu: 12, megusuri: 8, ichoyaku: 8, fan: 6, mine: 14 }],
-  [0.6, { dango: 8, cap: 8, bomb: 10, moufu: 10, fan: 8, gas: 8, karaage: 10, ichoyaku: 6, zabuton: 6, banana: 5, mgun: 10, bazooka: 10, missile: 8, mine: 8 }],
-  [1.01, { rifle: 10, tv: 10, paper: 8, karaage: 14, zabuton: 10, bomb: 6, moufu: 8, gas: 4, missile: 14, bazooka: 10, mgun: 8 }],
+  [0.6, { dango: 8, cap: 8, bomb: 10, moufu: 10, fan: 8, gas: 8, karaage: 10, ichoyaku: 6, zabuton: 6, banana: 5, mgun: 10, bazooka: 10, missile: 8, mine: 8, star: 6, ride: 5 }],
+  [1.01, { rifle: 10, tv: 10, paper: 8, karaage: 14, zabuton: 10, bomb: 6, moufu: 8, gas: 4, missile: 14, bazooka: 10, mgun: 8, star: 10, ride: 12 }],
 ];
-const BATTLE_TABLE = { hammer: 13, mgun: 13, gasoline: 11, waterb: 12, eda: 11, tako: 11, natto: 9, bazooka: 13, mine: 11, missile: 13 };
+const BATTLE_TABLE = { hammer: 13, mgun: 13, gasoline: 11, waterb: 12, eda: 11, tako: 11, natto: 9, bazooka: 13, mine: 11, missile: 13, star: 8, ride: 6 };
 
 Object.assign(Game.prototype, {
   toast(k, text) { if (k.isPlayer) HUD.toast(text); },
@@ -197,6 +199,8 @@ Object.assign(Game.prototype, {
       case 'natto':
         for (let i = 0; i < 4; i++) P({ type: 'natto', dist: k.dist - 3 - i * 2, d: k.d + (Math.random() - 0.5) * 6, v: 0 });
         k.slick = true; SND.play('squish'); this.toast(k, '🫘 自分もベトベト…ずっと滑る！'); break;
+      case 'star': k.starT = Math.max(k.starT, 7); SND.play('star'); if (k.isPlayer) HUD.msg('⭐ 無敵！', 1.2, 'small'); break;
+      case 'ride': k.rideT = this.battle ? 2.6 : 3.6; k.starT = Math.max(k.starT, k.rideT + 0.3); k.boostT = Math.max(k.boostT, k.rideT); SND.play('launch'); SND.play('boost'); if (k.isPlayer) { HUD.msg('🚀 発射！', 1.2, 'small'); HUD.shake(0.4); } break;
       // ----- スペシャル -----
       case 'sp_iretoba': {
         const o = this.nearestFoe(k);

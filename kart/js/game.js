@@ -407,6 +407,7 @@ class Game {
     k.waterDepth = def.water != null ? def.water - wy : -99;
     if (k.inWater !== inWater) { if (k.inWater !== undefined) this.waterSplash(k, inWater); k.inWater = inWater; }
     if (k.boostT > 0) vm = Math.max(vm, VM * 1.24);
+    if (k.rideT > 0) vm = Math.max(vm, VM * 1.85);
     if (k.starT > 0) vm = Math.max(vm, VM * 1.12);
     const ufo = k.ufoT > 0;
     if (ufo) vm = VM * 1.5;
@@ -488,6 +489,12 @@ class Game {
     }
     k.slide = U.damp(k.slide, k.drift * 0.42 + (k.slideX || 0), 6, dt);
     k.yaw += yawRate * dt;
+    if (k.rideT > 0) { // 巨大ミサイル：自動操縦で道なりに爆走
+      k.rideT -= dt;
+      const aiD = U.clamp(tr.lerpArr(tr.ai, k.dist + 20), -tr.hw[i] * 0.6, tr.hw[i] * 0.6);
+      k.d = U.damp(k.d, aiD, 1.8, dt); k.yaw = U.damp(k.yaw, 0, 7, dt); k.v = Math.max(k.v, vm * 0.97);
+      if (k.rideT <= 0 && k.grounded) { k.vh = 5; k.grounded = false; k.airT = 0; if (k.isPlayer) SND.play('hop'); }
+    }
     if (k.isPlayer && !k.drift && k.grounded && Math.abs(inp.steer || 0) < 0.08 && Math.abs(k.yaw) < 0.5) k.yaw = U.damp(k.yaw, 0, 1.6, dt); // 手を離すと道なりに戻る
     // トラック曲率
     const kap = tr.lerpArr(tr.kap, s);
@@ -706,15 +713,15 @@ class Game {
     for (let a = 0; a < ks.length; a++) for (let b = a + 1; b < ks.length; b++) {
       const A = ks[a], B = ks[b];
       if (A.respawnT > 0 || B.respawnT > 0 || A.out || B.out) continue;
-      const gr = (A.giantT > 0 ? 4 : 0) + (B.giantT > 0 ? 4 : 0);
+      const gr = (A.giantT > 0 ? 4 : 0) + (B.giantT > 0 ? 4 : 0) + (A.rideT > 0 || B.rideT > 0 ? 1.6 : 0) + (A.starT > 0 || B.starT > 0 ? 0.6 : 0);
       const ds = this.dDist(A.dist, B.dist);
       if (Math.abs(ds) > 2.2 + gr) continue;
       const dd = A.d - B.d;
       if (Math.abs(dd) > 1.55 + gr || Math.abs(A.h - B.h) > 1.6 + gr) continue;
       // 無敵
       const aInv = A.starT > 0 || A.ufoT > 0, bInv = B.starT > 0 || B.ufoT > 0;
-      if (aInv && !bInv && !B.isRemote) { this.hitKart(B, 'knock'); continue; }
-      if (bInv && !aInv && !A.isRemote) { this.hitKart(A, 'knock'); continue; }
+      if (aInv && !bInv && !B.isRemote) { this.curSrc = A.id; this.hitKart(B, 'knock'); this.curSrc = null; continue; }
+      if (bInv && !aInv && !A.isRemote) { this.curSrc = B.id; this.hitKart(A, 'knock'); this.curSrc = null; continue; }
       const wA = A.weight * (A.shrinkT > 0 ? 0.3 : 1), wB = B.weight * (B.shrinkT > 0 ? 0.3 : 1);
       if (A.shrinkT > 0 && B.shrinkT <= 0 && !A.isRemote && Math.abs(dd) < 1) { A.spinT = Math.max(A.spinT, 0.8); }
       if (B.shrinkT > 0 && A.shrinkT <= 0 && !B.isRemote && Math.abs(dd) < 1) { B.spinT = Math.max(B.spinT, 0.8); }
@@ -874,7 +881,7 @@ class Game {
     this.lookBackT = Math.max(0, (this.lookBackT || 0) - dt);
     const look = Input.st.look || this.lookBackT > 0;
     const back = look ? -1 : 1;
-    const big = Math.max(1, (k.scaleBase || 1.2) / 1.2);   // 巨大化中はカメラも引く（画面が埋まらないように）
+    const big = Math.max(1, (k.scaleBase || 1.2) / 1.2, k.rideT > 0 ? 1.45 : 1);   // 巨大化中はカメラも引く（画面が埋まらないように）
     const dist = ((innerWidth < innerHeight ? 6.4 : 5.7) + Math.min(1.3, Math.max(0, k.v) * 0.012) + (k.boostT > 0 ? 0.6 : 0)) * big;
     const want = new THREE.Vector3().copy(kp).addScaledVector(F, -dist * back).addScaledVector(fr.u, (2.35 + (this.started ? 0 : 0.6)) * big);
     const lookAt = new THREE.Vector3().copy(kp).addScaledVector(F, 3.5 * back * big).addScaledVector(fr.u, 1.1 * big);
@@ -960,6 +967,13 @@ const HUD = {
     if (cv.style.filter !== f) cv.style.filter = f;
     document.getElementById('hgas').style.opacity = k.gasT > 0 ? 0.55 : 0;
   },
+  status(k) {
+    const e = document.getElementById('hstat'); if (!e) return;
+    const L = [[k.rideT, '🚀', 'ミサイル爆走'], [k.rideT > 0 ? 0 : k.starT, '⭐', '無敵'], [k.shieldT, '🩹', 'バリア'], [k.giantT, '🫛', '巨大化'], [k.shrinkT, '🐜', 'ちびっこ'], [k.ghostT, '👻', 'すり抜け'], [k.hoverT, '🟪', '浮遊'], [k.boostT > 0.25 && !(k.rideT > 0) ? k.boostT : 0, '💨', '加速'],
+      [k.blindT, '🙈', '視界わるい'], [k.sleepT, '💤', '止まってる'], [k.gasT, '☠️', '毒ガス'], [k.reverseT, '🔄', '操作が逆'], [k.windT, '🌀', '強風'], [k.wiggleT, '〰️', 'くねくね'], [k.slick ? 9 : 0, '🫘', 'ねばねば']];
+    let h = ''; for (const [t, ic, n] of L) if (t > 0) h += `<span class="${['🙈', '💤', '☠️', '🔄', '🌀', '〰️', '🫘', '🐜'].includes(ic) ? 'bad' : 'good'}">${ic} ${n}${t < 9 ? ' <small>' + t.toFixed(1) + '秒</small>' : ''}</span>`;
+    if (h !== this.statH) { this.statH = h; e.innerHTML = h; }
+  },
   hitMark() { const e = document.getElementById('hhit'); if (!e) return; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); },
   itemCard(icon, name, line) { const e = document.getElementById('hicard'); if (!e) return; e.innerHTML = `<i>${icon}</i><div><b>${name}</b><span>${this.short(line || '')}</span></div>`; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); },
   horror(on) { const e = document.getElementById('hhorror'); if (e) e.classList.toggle('on', on); },
@@ -975,6 +989,7 @@ const HUD = {
     if (this.msgT > 0) { this.msgT -= dt; if (this.msgT <= 0) this.el.hmsg.className = ''; }
     const k = g.player; if (!k) return;
     this.magic(k);
+    this.status(k);
     this.el.hpos.innerHTML = (k.rank + 1) + '<small>位</small>';
     this.el.hpos.className = 'r' + Math.min(k.rank + 1, 4);
     if (g.battle) {

@@ -156,6 +156,21 @@ Object.assign(Game.prototype, {
       root.add(k.cush);
     }
     if (k.cush) k.cush.visible = k.hoverT > 0;
+    if (k.rideT > 0 && !k.rideM) { // 巨大ミサイル
+      const g = new THREE.Group(), red = U.mat(0xe02a3a, { m: 0.3, r: 0.3 }), wht = U.mat(0xf4f4f4, { m: 0.3, r: 0.3 });
+      mk(g, GEO.cyl(1.25, 1.25, 4.6, 18), 0, 0, 1.3, -0.2, { mat: wht, r: [Math.PI / 2, 0, 0] });
+      mk(g, GEO.cyl(1.27, 1.27, 0.7, 18), 0, 0, 1.3, 0.9, { mat: red, r: [Math.PI / 2, 0, 0] });
+      mk(g, GEO.cone(1.25, 2.2, 18), 0, 0, 1.3, 3.2, { mat: red, r: [Math.PI / 2, 0, 0] });
+      for (let i = 0; i < 4; i++) { const f = mk(g, GEO.box(0.12, 1.3, 1.3), 0, 0, 1.3, -2.1, { mat: red }); f.rotation.z = i * Math.PI / 2; f.translateY(1.3); }
+      mk(g, GEO.cyl(0.9, 1.1, 0.5, 14), 0, 0, 1.3, -2.7, { mat: U.mat(0x333840, { m: 0.6 }), r: [Math.PI / 2, 0, 0] });
+      const fl = new THREE.Mesh(GEO.cone(0.95, 3.2, 12), new THREE.MeshBasicMaterial({ color: 0xffa030, transparent: true, opacity: 0.85 })); fl.rotation.x = -Math.PI / 2; fl.position.set(0, 1.3, -4.4); g.add(fl); g.userData.fl = fl;
+      k.rideM = g; root.add(g);
+    }
+    if (k.rideM) {
+      k.rideM.visible = k.rideT > 0;
+      if (k.rideT > 0) { const fl = k.rideM.userData.fl; fl.scale.set(1 + Math.random() * 0.3, 1 + Math.random() * 0.5, 1); k.rideM.rotation.z = Math.sin(this.time * 30) * 0.03;
+        if (Math.random() < 0.6) this.particles.emit(root.position.clone().addScaledVector(this.fwdVec(k), -4.5).add(new THREE.Vector3(0, 1.3, 0)), new THREE.Vector3((Math.random() - 0.5) * 3, Math.random() * 2, (Math.random() - 0.5) * 3), Math.random() < 0.5 ? 0xffa030 : 0x888888, 0.7, 0.6, 0.5, 0); }
+    }
     if (k.shieldT > 0 && !k.shieldSp) {
       k.shieldSp = new THREE.Sprite(new THREE.SpriteMaterial({ map: U.glowTex(), color: 0xe8f8ff, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }));
       k.shieldSp.scale.set(3.6, 3.6, 3.6); k.shieldSp.position.y = 0.9; root.add(k.shieldSp);
